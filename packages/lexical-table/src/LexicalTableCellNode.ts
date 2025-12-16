@@ -14,6 +14,7 @@ import type {
   LexicalEditor,
   LexicalNode,
   NodeKey,
+  ParagraphNode,
   SerializedElementNode,
   Spread,
 } from 'lexical';
@@ -22,8 +23,9 @@ import {addClassNamesToElement} from '@lexical/utils';
 import {
   $applyNodeReplacement,
   $createParagraphNode,
-  $isElementNode,
+  $isInlineElementOrDecoratorNode,
   $isLineBreakNode,
+  $isTextNode,
   ElementNode,
 } from 'lexical';
 
@@ -315,21 +317,71 @@ export function convertTableCellNodeElement(
     tableCellNode.__backgroundColor = backgroundColor;
   }
 
+  const style = domNode_.style;
+  const textDecoration = ((style && style.textDecoration) || '').split(' ');
+  const hasBoldFontWeight =
+    style.fontWeight === '700' || style.fontWeight === 'bold';
+  const hasLinethroughTextDecoration = textDecoration.includes('line-through');
+  const hasItalicFontStyle = style.fontStyle === 'italic';
+  const hasUnderlineTextDecoration = textDecoration.includes('underline');
+
   return {
-    forChild: (lexicalNode, parentLexicalNode) => {
-      if ($isTableCellNode(parentLexicalNode) && !$isElementNode(lexicalNode)) {
-        const paragraphNode = $createParagraphNode();
-        if (
-          $isLineBreakNode(lexicalNode) &&
-          lexicalNode.getTextContent() === '\n'
-        ) {
-          return null;
+    after: (childLexicalNodes) => {
+      const result: LexicalNode[] = [];
+      let paragraphNode: ParagraphNode | null = null;
+
+      const removeSingleLineBreakNode = () => {
+        if (paragraphNode) {
+          const firstChild = paragraphNode.getFirstChild();
+          if (
+            $isLineBreakNode(firstChild) &&
+            paragraphNode.getChildrenSize() === 1
+          ) {
+            firstChild.remove();
+          }
         }
-        paragraphNode.append(lexicalNode);
-        return paragraphNode;
+      };
+
+      for (const child of childLexicalNodes) {
+        if (
+          $isInlineElementOrDecoratorNode(child) ||
+          $isTextNode(child) ||
+          $isLineBreakNode(child)
+        ) {
+          if ($isTextNode(child)) {
+            if (hasBoldFontWeight) {
+              child.toggleFormat('bold');
+            }
+            if (hasLinethroughTextDecoration) {
+              child.toggleFormat('strikethrough');
+            }
+            if (hasItalicFontStyle) {
+              child.toggleFormat('italic');
+            }
+            if (hasUnderlineTextDecoration) {
+              child.toggleFormat('underline');
+            }
+          }
+
+          if (paragraphNode) {
+            paragraphNode.append(child);
+          } else {
+            paragraphNode = $createParagraphNode().append(child);
+            result.push(paragraphNode);
+          }
+        } else {
+          result.push(child);
+          removeSingleLineBreakNode();
+          paragraphNode = null;
+        }
       }
 
-      return lexicalNode;
+      removeSingleLineBreakNode();
+
+      if (result.length === 0) {
+        result.push($createParagraphNode());
+      }
+      return result;
     },
     node: tableCellNode,
   };

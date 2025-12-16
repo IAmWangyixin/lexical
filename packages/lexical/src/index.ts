@@ -154,14 +154,17 @@ export {
   $setSelection,
   $splitNode,
   getNearestEditorFromDOMNode,
+  isBlockDomNode,
   isHTMLAnchorElement,
   isHTMLElement,
+  isInlineDomNode,
   isSelectionCapturedInDecoratorInput,
   isSelectionWithinEditor,
 } from './LexicalUtils';
 export {$isDecoratorNode, DecoratorNode} from './nodes/LexicalDecoratorNode';
 export {$isElementNode, ElementNode} from './nodes/LexicalElementNode';
 export type {SerializedLineBreakNode} from './nodes/LexicalLineBreakNode';
+export {ArtificialNode__DO_NOT_USE} from './nodes/ArtificialNode';
 export {
   $createLineBreakNode,
   $isLineBreakNode,
